@@ -73,6 +73,7 @@ h1.page { font-size: 24px; line-height: 32px; font-weight: 600; margin: 4px 0 20
 .likelihood::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 6px 2px 0; vertical-align: middle; background: var(--unlikely); }
 .likelihood-likely::before { background: var(--likely); }
 .likelihood-possible::before { background: var(--possible); }
+main > hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
 .diagram { margin: 8px 0 16px; overflow-x: auto; }
 .diagram svg { max-width: 100%; height: auto; }
 
@@ -282,6 +283,7 @@ function mainPage() {
     card.insertAdjacentHTML("beforeend", `<a class="more" href="#/a/${a.id}">Details →</a>`);
     app.append(card);
   }
+  diagrams(); // a summary may carry one too (the architecture aspect asks for it)
 }
 
 function aspectPage(id, section) {
@@ -290,8 +292,10 @@ function aspectPage(id, section) {
   app.className = "";
   app.innerHTML = `<div class="crumbs"><a href="#/">Review</a> / ${esc(a.question)}</div><h1 class="page">${esc(a.question)}</h1>`;
   if (a.problems.length) app.append(problemsBox(a));
-  const blocks = a.details.length ? a.details : [{ md: a.summary }];
-  for (const b of blocks) app.append("md" in b ? md(b.md, id, false) : snippet(b));
+  // as mex's AspectPage: the summary, a rule, then the details
+  if (a.summary) app.append(md(a.summary, id, true));
+  if (a.summary && a.details.length) app.append(document.createElement("hr"));
+  for (const b of a.details) app.append("md" in b ? md(b.md, id, false) : snippet(b));
   // heading ids are counted across all prose blocks of the page, so `## X` twice gets x and x-2 as in mex
   const seen = new Map();
   for (const h of app.querySelectorAll(".prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6")) {
@@ -351,7 +355,7 @@ document.getElementById("theme").onclick = () => {
   const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
   document.documentElement.dataset.theme = dark ? "light" : "dark";
   try { localStorage.setItem("mex-theme", document.documentElement.dataset.theme); } catch {}
-  if (location.hash.startsWith("#/a/")) route(); // redraw diagrams in the new theme
+  if (!location.hash.startsWith("#/code")) route(); // redraw diagrams in the new theme
 };
 try { const t = localStorage.getItem("mex-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
 addEventListener("hashchange", route);
