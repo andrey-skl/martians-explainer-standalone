@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg: #fff; --surface: #f9f9f9; --fg: #202020; --fg-muted: #646464; --border: #e0e0e0; --ring: rgb(0 0 0 / 8%);
+  --add: #e9f9ee; --add-gutter: #d6f1df; --add-bar: #30a46c; --del: #fff0ef; --del-gutter: #ffdbdc; --del-bar: #e5484d;
+  --hunk: #f0f0f3; --likely: #e5484d; --possible: #f76b15; --unlikely: #8d8d8d; --danger: #ce2c31; --danger-bg: #fff0ef;
+  --radius: 8px; --radius-lg: 12px;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #191919; --surface: #222; --fg: #eee; --fg-muted: #a0a0a0; --border: #3a3a3a; --ring: rgb(255 255 255 / 10%);
+  --add: rgb(48 164 108 / 12%); --add-gutter: rgb(48 164 108 / 20%); --del: rgb(229 72 77 / 12%); --del-gutter: rgb(229 72 77 / 20%);
+  --hunk: #2a2a2e; --danger: #ff9592; --danger-bg: rgb(229 72 77 / 12%); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #191919; --surface: #222; --fg: #eee; --fg-muted: #a0a0a0; --border: #3a3a3a; --ring: rgb(255 255 255 / 10%);
+  --add: rgb(48 164 108 / 12%); --add-gutter: rgb(48 164 108 / 20%); --del: rgb(229 72 77 / 12%); --del-gutter: rgb(229 72 77 / 20%);
+  --hunk: #2a2a2e; --danger: #ff9592; --danger-bg: rgb(229 72 77 / 12%); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/20px var(--sans); }
+a { color: inherit; }
+code, pre { font-family: var(--mono); font-variant-ligatures: none; }
+.muted { color: var(--fg-muted); }
+
+nav.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 10px 24px;
+  background: color-mix(in oklab, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+nav.top a { text-decoration: none; padding: 6px 10px; border-radius: 6px; color: var(--fg-muted); font-weight: 500; }
+nav.top a.active { background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 1px var(--ring); }
+nav.top .count { font: 12px/16px var(--sans); font-variant-numeric: tabular-nums; background: var(--hunk); border-radius: 99px; padding: 1px 6px; margin-left: 4px; }
+nav.top .subject { margin-left: auto; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+nav.top button { font: inherit; background: none; border: 0; color: var(--fg-muted); cursor: pointer; padding: 6px; border-radius: 6px; }
+
+main { max-width: 960px; margin: 0 auto; padding: 32px 24px 96px; }
+main.wide { max-width: none; padding: 0; }
+h1.page { font-size: 24px; line-height: 32px; font-weight: 600; margin: 4px 0 20px; letter-spacing: -0.01em; }
+.crumbs { color: var(--fg-muted); }
+.crumbs a { color: var(--fg); text-decoration: none; }
+.meta { color: var(--fg-muted); font-size: 12px; margin: 0 0 24px; }
+
+.aspect-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px 28px; margin-bottom: 16px; }
+.aspect-card h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin: 0 0 12px; letter-spacing: -0.01em; }
+.aspect-card h2 a { text-decoration: none; }
+.aspect-card h2 a:hover { text-decoration: underline; }
+.more { display: inline-flex; gap: 6px; align-items: center; color: var(--fg-muted); text-decoration: none; margin-top: 8px; }
+.more:hover { color: var(--fg); }
+
+.prose { font-size: 16px; line-height: 24px; }
+.prose > :first-child { margin-top: 0; }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 28px 0 8px; scroll-margin-top: 72px; }
+.prose p, .prose ul, .prose ol { margin: 0 0 12px; }
+.prose :not(pre) > code { font-size: 0.875em; background: var(--hunk); padding: 1px 5px; border-radius: 4px; }
+.prose pre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 20px; }
+.prose table { border-collapse: collapse; font-size: 14px; line-height: 20px; margin: 4px 0 16px; display: block; overflow-x: auto; }
+.prose th { font-size: 12px; font-weight: 500; color: var(--fg-muted); text-align: left; }
+.prose th, .prose td { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.prose img.media, .prose video.media { display: block; max-width: 100%; height: auto; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--ring); margin: 8px 0 16px; }
+.prose blockquote { margin: 0 0 12px; padding-left: 14px; border-left: 2px solid var(--border); color: var(--fg-muted); }
+.prose ul:has(> li.item) { list-style: none; padding: 0; }
+.prose li.item { margin-bottom: 16px; }
+.prose li.item > p { margin: 0; }
+.item-title { display: block; font-weight: 500; }
+.item-likelihood { color: var(--fg-muted); margin-top: 2px !important; }
+.likelihood { color: var(--fg); font-weight: 500; margin-right: 6px; }
+.likelihood::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 6px 2px 0; vertical-align: middle; background: var(--unlikely); }
+.likelihood-likely::before { background: var(--likely); }
+.likelihood-possible::before { background: var(--possible); }
+.diagram { margin: 8px 0 16px; overflow-x: auto; }
+.diagram svg { max-width: 100%; height: auto; }
+
+.problems { background: var(--danger-bg); color: var(--danger); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; }
+.problems ul { margin: 4px 0 0; padding-left: 18px; }
+.missing-ref { border: 1px dashed var(--danger); color: var(--danger); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0 16px; font: 13px/20px var(--mono); }
+
+/* diffs */
+.file { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: clip; margin: 8px 0 16px; background: var(--bg); }
+.file-head { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border);
+  font: 13px/20px var(--mono); position: sticky; top: 53px; z-index: 2; }
+.file-head .path { font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
+.file-head a.path:hover { text-decoration: underline; }
+.file-head .stat { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.add-n { color: var(--add-bar); } .del-n { color: var(--del-bar); }
+.badge { font: 500 12px/16px var(--sans); padding: 1px 6px; border-radius: 4px; background: var(--hunk); color: var(--fg-muted); }
+details.file > summary { list-style: none; cursor: pointer; }
+details.file > summary::-webkit-details-marker { display: none; }
+details.file:not([open]) > summary { border-bottom: 0; }
+.chev { transition: transform .15s; display: inline-block; color: var(--fg-muted); }
+details.file[open] .chev { transform: rotate(90deg); }
+.scroll { overflow-x: auto; }
+table.diff { border-collapse: collapse; width: 100%; font: 13px/20px var(--mono); }
+table.diff td { padding: 0; vertical-align: top; }
+table.diff td.ln { width: 1%; min-width: 44px; padding: 0 8px; text-align: right; color: var(--fg-muted); opacity: .8; user-select: none; font-variant-numeric: tabular-nums; }
+table.diff td.ln a { text-decoration: none; }
+table.diff td.code { white-space: pre; padding: 0 16px 0 4px; }
+table.diff td.code::before { content: attr(data-mk); display: inline-block; width: 14px; color: var(--fg-muted); user-select: none; }
+tr.add td { background: var(--add); } tr.add td.ln { background: var(--add-gutter); }
+tr.del td { background: var(--del); } tr.del td.ln { background: var(--del-gutter); }
+tr.add td.ln:first-child { box-shadow: inset 2px 0 var(--add-bar); } tr.del td.ln:first-child { box-shadow: inset 2px 0 var(--del-bar); }
+tr.hunk td { background: var(--hunk); color: var(--fg-muted); padding: 4px 12px; white-space: pre; }
+tr:target td, tr.target td { background: color-mix(in oklab, #ffc53d 30%, var(--bg)); }
+.empty-file { padding: 12px; color: var(--fg-muted); }
+
+/* code page */
+.code-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.tree { position: sticky; top: 53px; height: calc(100vh - 53px); overflow: auto; border-right: 1px solid var(--border); padding: 12px 8px; }
+.tree a { display: flex; gap: 6px; align-items: baseline; padding: 3px 8px; border-radius: 6px; text-decoration: none; font-size: 13px; }
+.tree a:hover { background: var(--surface); }
+.tree .dir { color: var(--fg-muted); font-size: 12px; padding: 10px 8px 2px; overflow-wrap: anywhere; }
+.tree .name { overflow-wrap: anywhere; min-width: 0; }
+.tree .st { font: 500 11px/16px var(--mono); width: 12px; flex: none; }
+.st-added { color: var(--add-bar); } .st-deleted { color: var(--del-bar); } .st-renamed, .st-modified { color: var(--possible); }
+.files { padding: 16px 24px 96px; min-width: 0; }
+.files .file-head { top: 53px; }
+@media (max-width: 760px) {
+  nav.top { padding: 8px 16px; }
+  main { padding: 20px 16px 64px; }
+  .aspect-card { padding: 18px 16px; }
+  .code-page { display: block; }
+  .tree { position: static; height: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  .files { padding: 12px 16px 64px; }
+}
+</style>
+</head>
+<body>
+<nav class="top">
+  <a href="#/" data-nav="review">Review</a>
+  <a href="#/code" data-nav="code">Code<span class="count" id="file-count"></span></a>
+  <span class="subject" id="subject"></span>
+  <button id="theme" title="Toggle theme" aria-label="Toggle theme">◐</button>
+</nav>
+<main id="app"></main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*MARKED*/</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const app = document.getElementById("app");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const slugify = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+const VIDEO = /\.(mp4|webm|mov)$/i;
+
+// ---- markdown, as in martian-explainer's core/aspect.ts ----
+let cur = { id: "", seen: new Map() };
+marked.use({
+  gfm: true,
+  // ponytail: raw HTML in aspect text is shown as text, the report gets shared
+  renderer: {
+    html: ({ text }) => esc(text),
+    heading({ tokens, depth, text }) {
+      const base = slugify(text) || "section";
+      const n = (cur.seen.get(base) || 0) + 1;
+      cur.seen.set(base, n);
+      return `<h${depth} id="${esc(n === 1 ? base : base + "-" + n)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+    },
+    code({ text, lang }) {
+      if ((lang || "").trim() !== "mermaid") return false;
+      return `<div class="diagram" data-src="${esc(text)}"><pre><code>${esc(text)}</code></pre></div>\n`;
+    },
+    image({ href, title, text }) {
+      const src = D.media[href] || href;
+      const t = title ? ` title="${esc(title)}"` : "";
+      if (VIDEO.test(href)) return `<video class="media" src="${esc(src)}" controls preload="metadata"${t} aria-label="${esc(text)}"></video>`;
+      return `<img class="media" src="${esc(src)}" alt="${esc(text)}"${t}>`;
+    },
+  },
+  walkTokens(t) {
+    if (t.type === "link" && t.href.startsWith("#") && !t.href.startsWith("#/")) t.href = `#/a/${cur.id}/${t.href.slice(1)}`;
+  },
+});
+
+function md(text, id, summary) {
+  cur = { id, seen: new Map() };
+  const box = document.createElement("div");
+  box.className = "prose";
+  box.innerHTML = marked.parse(text);
+  if (summary) summaryItems(box);
+  return box;
+}
+
+// `- [Title](#section): text` + `Likely: why` -> title line, text, likelihood mark
+function summaryItems(box) {
+  for (const li of box.querySelectorAll(":scope > ul > li")) {
+    const head = li.firstElementChild?.tagName === "P" ? li.firstElementChild : li;
+    const link = head.firstChild, after = link?.nextSibling;
+    if (link?.nodeName !== "A" || !link.getAttribute("href").startsWith("#/a/") || after?.nodeType !== 3 || !/^:\s+/.test(after.data)) continue;
+    li.classList.add("item");
+    after.data = after.data.replace(/^:\s+/, "");
+    const title = document.createElement("span");
+    title.className = "item-title";
+    head.insertBefore(title, link).appendChild(link);
+    for (const p of li.querySelectorAll(":scope > p")) {
+      const m = p.firstChild?.nodeType === 3 && p.firstChild.data.match(/^(Likely|Possible|Unlikely):\s+/);
+      if (!m) continue;
+      p.firstChild.data = p.firstChild.data.slice(m[0].length);
+      p.classList.add("item-likelihood");
+      p.insertAdjacentHTML("afterbegin", `<span class="likelihood likelihood-${m[1].toLowerCase()}">${m[1]}</span>`);
+    }
+  }
+}
+
+// ---- diffs ----
+const STATUS = { added: "A", deleted: "D", renamed: "R", modified: "M" };
+function rows(fi, hunks) {
+  let h = "";
+  for (const hunk of hunks) {
+    const first = (side) => hunk.lines.find((l) => l[side] != null)?.[side] ?? 0;
+    h += `<tr class="hunk"><td colspan="3">@@ -${first(1)} +${first(2)} @@ ${esc(hunk.header)}</td></tr>`;
+    for (const [k, o, n, text] of hunk.lines) {
+      const id = `f${fi}-${n != null ? "n" + n : "o" + o}`;
+      const href = `#/code/${fi}/${n != null ? "n" + n : "o" + o}`;
+      h += `<tr class="${k}" data-row="${id}"><td class="ln">${o ?? ""}</td><td class="ln"><a href="${href}">${n ?? ""}</a></td>` +
+        `<td class="code" data-mk="${k === "add" ? "+" : k === "del" ? "−" : ""}">${esc(text)}</td></tr>`;
+    }
+  }
+  return h;
+}
+function fileHead(f, fi, link) {
+  const name = f.status === "renamed" ? `${esc(f.oldPath)} → ${esc(f.path)}` : esc(f.path);
+  const path = link ? `<a class="path" href="#/code/${fi}">${name}</a>` : `<span class="path">${name}</span>`;
+  const badge = f.status !== "modified" ? `<span class="badge">${f.status}</span>` : "";
+  return `${path}${badge}<span class="stat"><span class="add-n">+${f.add}</span> <span class="del-n">−${f.del}</span></span>`;
+}
+function body(f, fi, hunks) {
+  if (f.binary) return `<div class="empty-file">Binary file, not shown.</div>`;
+  if (!hunks.length) return `<div class="empty-file">${f.status === "renamed" ? "Renamed without changes." : "No content changes."}</div>`;
+  return `<div class="scroll"><table class="diff">${rows(fi, hunks)}</table></div>`;
+}
+function snippet(block) {
+  const el = document.createElement("div");
+  if (!block.diff) {
+    el.className = "missing-ref";
+    el.textContent = `@diff ${block.ref}: matches nothing in this diff`;
+    return el;
+  }
+  const f = D.files[block.diff.file];
+  el.className = "file";
+  el.innerHTML = `<div class="file-head" style="position:static">${fileHead(f, block.diff.file, true)}</div>${body(f, block.diff.file, block.diff.hunks)}`;
+  return el;
+}
+
+// ---- diagrams: mermaid from a CDN, only on a page that has one; offline the source stays readable ----
+let mermaid;
+async function diagrams() {
+  const els = [...app.querySelectorAll(".diagram[data-src]")];
+  if (!els.length) return;
+  try {
+    mermaid ??= (await import("https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs")).default;
+    const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", fontFamily: "ui-sans-serif, system-ui, sans-serif" });
+    for (const [i, el] of els.entries()) {
+      try { el.innerHTML = (await mermaid.render(`mmd-${Date.now()}-${i}`, el.dataset.src)).svg; } catch { /* keep the source */ }
+    }
+  } catch { /* offline: keep the source */ }
+}
+
+// ---- pages ----
+function problemsBox(a) {
+  const el = document.createElement("div");
+  el.className = "problems";
+  el.innerHTML = `<strong>This aspect breaks the format, so its summary is not shown:</strong><ul>${a.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  return el;
+}
+
+function mainPage() {
+  app.className = "";
+  app.innerHTML = `<h1 class="page">${esc(D.subject)}</h1><p class="meta">${esc([D.base && D.head ? `${D.base} → ${D.head}` : "", D.created].filter(Boolean).join(" · "))}</p>`;
+  if (D.diffOnly || !D.aspects.length) {
+    app.insertAdjacentHTML("beforeend", `<p class="muted">${D.diffOnly ? "This is a diff-only review: no explanation was written for it." : "No aspects in this report."} <a href="#/code">Read the code diff</a></p>`);
+  }
+  for (const a of D.aspects) {
+    const card = document.createElement("article");
+    card.className = "aspect-card";
+    card.innerHTML = `<h2><a href="#/a/${a.id}">${esc(a.question)}</a></h2>`;
+    card.append(a.problems.length ? problemsBox(a) : md(a.summary, a.id, true));
+    card.insertAdjacentHTML("beforeend", `<a class="more" href="#/a/${a.id}">Details →</a>`);
+    app.append(card);
+  }
+}
+
+function aspectPage(id, section) {
+  const a = D.aspects.find((x) => x.id === id);
+  if (!a) return mainPage();
+  app.className = "";
+  app.innerHTML = `<div class="crumbs"><a href="#/">Review</a> / ${esc(a.question)}</div><h1 class="page">${esc(a.question)}</h1>`;
+  if (a.problems.length) app.append(problemsBox(a));
+  const blocks = a.details.length ? a.details : [{ md: a.summary }];
+  for (const b of blocks) app.append("md" in b ? md(b.md, id, false) : snippet(b));
+  // heading ids are counted across all prose blocks of the page, so `## X` twice gets x and x-2 as in mex
+  const seen = new Map();
+  for (const h of app.querySelectorAll(".prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6")) {
+    const base = slugify(h.textContent) || "section", n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    h.id = n === 1 ? base : `${base}-${n}`;
+  }
+  diagrams();
+  const target = section && document.getElementById(decodeURIComponent(section));
+  target ? target.scrollIntoView() : scrollTo(0, 0);
+}
+
+let codeBuilt = null;
+function codePage(fi, row) {
+  app.className = "wide";
+  if (!codeBuilt) {
+    codeBuilt = document.createElement("div");
+    codeBuilt.className = "code-page";
+    let tree = "", dir = null;
+    const order = D.files.map((f, i) => i).sort((x, y) => D.files[x].path.localeCompare(D.files[y].path));
+    for (const i of order) {
+      const f = D.files[i], cut = f.path.lastIndexOf("/"), d = f.path.slice(0, cut + 1);
+      if (d !== dir) { dir = d; if (d) tree += `<div class="dir">${esc(d)}</div>`; }
+      tree += `<a href="#/code/${i}" title="${esc(f.path)}"><span class="st st-${f.status}">${STATUS[f.status]}</span><span class="name">${esc(f.path.slice(cut + 1))}</span></a>`;
+    }
+    const files = order.map((i) => {
+      const f = D.files[i];
+      return `<details class="file" id="file-${i}"${f.noise ? "" : " open"}><summary class="file-head"><span class="chev">›</span>${fileHead(f, i, false)}</summary>${body(f, i, f.hunks)}</details>`;
+    }).join("");
+    codeBuilt.innerHTML = `<aside class="tree">${tree || '<p class="muted">No files.</p>'}</aside><div class="files">${files}</div>`;
+  }
+  app.replaceChildren(codeBuilt);
+  app.querySelectorAll("tr.target").forEach((r) => r.classList.remove("target"));
+  const file = fi != null && document.getElementById(`file-${fi}`);
+  if (!file) return scrollTo(0, 0);
+  file.open = true;
+  const r = row && file.querySelector(`tr[data-row="f${fi}-${row}"]`);
+  if (r) {
+    r.classList.add("target");
+    r.scrollIntoView({ block: "center" });
+  } else {
+    scrollTo(0, file.getBoundingClientRect().top + scrollY - 60);
+  }
+}
+
+function route() {
+  const [, page, a, b] = location.hash.split("/");
+  document.querySelectorAll("[data-nav]").forEach((n) => n.classList.toggle("active", n.dataset.nav === (page === "code" ? "code" : "review")));
+  if (page === "a") aspectPage(a, b);
+  else if (page === "code") codePage(a, b);
+  else mainPage();
+}
+
+document.getElementById("subject").textContent = D.subject;
+document.getElementById("file-count").textContent = D.files.length;
+document.getElementById("theme").onclick = () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("mex-theme", document.documentElement.dataset.theme); } catch {}
+  if (location.hash.startsWith("#/a/")) route(); // redraw diagrams in the new theme
+};
+try { const t = localStorage.getItem("mex-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
